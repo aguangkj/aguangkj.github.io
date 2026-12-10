@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MD阅读器 -By:阿广-2026</title>
+<script>
+  // 防闪屏：首屏渲染前设置主题
+  (function () {
+    try {
+      var t = localStorage.getItem('md-reader-theme');
+      if (t === 'light' || t === 'dark') {
+        document.documentElement.setAttribute('data-theme', t);
+      } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    } catch (e) {}
+  })();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css" id="hljs-light">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css" id="hljs-dark" disabled>
+<style>
+  :root {
+    /* 明亮主题：暖米底 + 深褐字 + 香槟金强调（与暗色对称） */
+    --bg-page: #faf6ee;
+    --bg-panel: #f3ece0;
+    --bg-elevated: #fffaf2;
+    --text-primary: #2b2620;
+    --text-secondary: #6b6255;
+    --text-muted: #9a9082;
+    --border: #e0d6c4;
+    --divider: #ece3d4;
+    --accent: #b8914a;
+    --accent-soft: rgba(184, 145, 74, 0.12);
+    --code-bg: #f3ece0;
+    --code-text: #2b2620;
+    --inline-code-bg: rgba(140, 120, 80, 0.15);
+    --search-hit-bg: #f5e6b8;
+    --search-hit-active-bg: #e8c96a;
+    --scrollbar-thumb: #d8ccb8;
+    --scrollbar-track: transparent;
+    --shadow: 0 8px 24px rgba(80, 60, 30, 0.15);
+    --btn-hover: rgba(80, 60, 30, 0.06);
+    --btn-active: rgba(80, 60, 30, 0.1);
+    --drop-bg: rgba(184, 145, 74, 0.06);
+	/* 追加：链接与行内代码文字色（明亮主题） */
+    --link-color: #3f6fa3;
+    --inline-code-text: #4f7a4f;
+  }
+  [data-theme="dark"] {
+    /* 暗色主题：暖褐底 + 暖米白字 + 香槟金强调（参考站点色板） */
+    --bg-page: #0f0e0c;
+    --bg-panel: #1a1814;
+    --bg-elevated: #242118;
+    --text-primary: #e8e0d0;
+    --text-secondary: #b3a893;
+    --text-muted: #8a8070;
+    --border: #2e2b24;
+    --divider: #242118;
+    --accent: #c8a96e;
+    --accent-soft: rgba(200, 169, 110, 0.15);
+    --code-bg: #242118;
+    --code-text: #e8e0d0;
+    --inline-code-bg: rgba(200, 169, 110, 0.12);
+    --search-hit-bg: #5a4a1e;
+    --search-hit-active-bg: #c8a96e;
+    --scrollbar-thumb: #3a352c;
+    --scrollbar-track: transparent;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    --btn-hover: rgba(232, 224, 208, 0.08);
+    --btn-active: rgba(232, 224, 208, 0.12);
+    --drop-bg: rgba(200, 169, 110, 0.08);
+	/* 可选：追加到 [data-theme="dark"] 内 */
+    --link-color: #7fa8d4;     /* 雾蓝链接 */
+    --inline-code-text: #8fbc8f; /* 灰绿行内代码 */
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg-page);
+    color: var(--text-primary);
+    transition: background-color .2s, color .2s;
+    overflow: hidden;
+  }
+
+  /* 顶栏 */
+  .topbar {
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; margin-right: 8px; white-space: nowrap; }
+  .brand-badge {
+    background: var(--accent); color: #fff; border-radius: 6px;
+    font-size: 11px; padding: 2px 6px; font-weight: 700;
+  }
+  .topbar-spacer { flex: 1; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    height: 32px; min-width: 32px; padding: 0 8px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg-elevated); color: var(--text-primary);
+    font-size: 13px; cursor: pointer; user-select: none;
+    transition: background .15s, border-color .15s;
+  }
+  .btn:hover { background: var(--btn-hover); }
+  .btn:active { background: var(--btn-active); }
+  .btn.icon { padding: 0; width: 32px; }
+  .btn-group { display: inline-flex; gap: 4px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    height: 30px; padding: 0 10px; border: 0; background: transparent;
+    color: var(--text-secondary); font-size: 12px; cursor: pointer;
+  }
+  .seg button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .font-size-label { font-size: 12px; color: var(--text-secondary); min-width: 24px; text-align: center; }
+
+  /* 主体布局 */
+  .layout { display: flex; height: calc(100vh - 56px); }
+
+  /* 侧边栏 */
+  .sidebar {
+    width: 260px; flex-shrink: 0;
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    transition: width .2s;
+  }
+  .sidebar.collapsed { width: 0; border-right: 0; }
+  .sidebar-inner { display: flex; flex-direction: column; min-width: 260px; height: 100%; }
+  .sidebar-section { padding: 12px; border-bottom: 1px solid var(--divider); }
+  .sidebar-title { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .file-list { max-height: 150px; overflow-y: auto; }
+  .file-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 8px; border-radius: 6px; font-size: 13px;
+    color: var(--text-secondary); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .file-item:hover { background: var(--btn-hover); }
+  .file-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .file-item .del { margin-left: auto; font-size: 11px; color: var(--text-muted); padding: 0 4px; border-radius: 4px; }
+  .file-item .del:hover { background: var(--btn-hover); color: var(--text-primary); }
+  .empty-tip { font-size: 12px; color: var(--text-muted); padding: 6px 4px; }
+
+  /* 目录 */
+  .toc-section { flex: 1; overflow: hidden; display: flex; flex-direction: column; padding: 12px 0 0; }
+  .toc-section .sidebar-title { padding: 0 12px; }
+  .toc-list { flex: 1; overflow-y: auto; padding: 0 8px 12px; }
+  .toc-item {
+    display: block; padding: 5px 8px; border-radius: 6px;
+    font-size: 13px; color: var(--text-secondary); cursor: pointer;
+    text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    border-left: 2px solid transparent;
+  }
+  .toc-item:hover { background: var(--btn-hover); color: var(--text-primary); }
+  .toc-item.active { color: var(--accent); background: var(--accent-soft); border-left-color: var(--accent); font-weight: 600; }
+  .toc-item.lv2 { padding-left: 22px; }
+  .toc-item.lv3 { padding-left: 36px; font-size: 12.5px; }
+
+  /* 主阅读区 */
+  .main { flex: 1; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; position: relative; }
+  .reader {
+    max-width: var(--reader-width, 820px);
+    margin: 0 auto;
+    padding: 40px 32px 120px;
+    transition: max-width .2s;
+  }
+  .reader-body { font-size: var(--reader-font-size, 16px); line-height: 1.75; color: var(--text-primary); }
+  .reader-body > *:first-child { margin-top: 0; }
+  .reader-body h1, .reader-body h2, .reader-body h3, .reader-body h4 {
+    margin: 1.6em 0 0.6em; line-height: 1.3; font-weight: 700; scroll-margin-top: 20px;
+  }
+  .reader-body h1 { font-size: 1.9em; padding-bottom: .3em; border-bottom: 1px solid var(--divider); }
+  .reader-body h2 { font-size: 1.5em; padding-bottom: .3em; border-bottom: 1px solid var(--divider); }
+  .reader-body h3 { font-size: 1.25em; }
+  .reader-body h4 { font-size: 1.1em; }
+  .reader-body p { margin: 0 0 1em; }
+  .reader-body ul, .reader-body ol { margin: 0 0 1em; padding-left: 1.8em; }
+  .reader-body li { margin: .25em 0; }
+  .reader-body a { color: var(--link-color, var(--accent)); text-decoration: none; }
+  .reader-body a:hover { text-decoration: underline; }
+  .reader-body blockquote {
+    margin: 0 0 1em; padding: .4em 1em; color: var(--text-secondary);
+    border-left: 4px solid var(--border); background: var(--bg-panel); border-radius: 0 6px 6px 0;
+  }
+  .reader-body code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    background: var(--inline-code-bg); color: var(--inline-code-text, var(--code-text));
+    padding: .15em .4em; border-radius: 5px; font-size: .9em;
+  }
+  .reader-body pre {
+    margin: 0 0 1em; padding: 14px 16px; background: var(--code-bg);
+    border-radius: 8px; overflow-x: auto; border: 1px solid var(--border);
+  }
+  .reader-body pre code { background: transparent; padding: 0; font-size: .88em; line-height: 1.6; }
+  .reader-body table { border-collapse: collapse; margin: 0 0 1em; width: 100%; font-size: .95em; }
+  .reader-body th, .reader-body td { border: 1px solid var(--border); padding: 6px 12px; }
+  .reader-body th { background: var(--bg-panel); font-weight: 600; }
+  .reader-body tr:nth-child(even) td { background: var(--bg-panel); }
+  .reader-body img { max-width: 100%; border-radius: 6px; }
+  .reader-body hr { border: 0; border-top: 1px solid var(--divider); margin: 1.6em 0; }
+  .reader-body mark { background: var(--search-hit-bg); color: inherit; border-radius: 3px; padding: 0 2px; }
+  .reader-body mark.hit-active { background: var(--search-hit-active-bg); }
+
+  /* 空状态 */
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 70vh; text-align: center; gap: 16px; }
+  .dropzone {
+    width: min(420px, 90%); padding: 40px 24px; border: 2px dashed var(--border); border-radius: 16px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    cursor: pointer; transition: background .15s, border-color .15s; background: var(--bg-elevated);
+  }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: var(--drop-bg); }
+  .dropzone .big-icon { font-size: 40px; }
+  .dropzone .dz-title { font-size: 16px; font-weight: 600; }
+  .dropzone .dz-sub { font-size: 13px; color: var(--text-muted); }
+  .empty-state .hint { font-size: 13px; color: var(--text-muted); }
+
+  /* 搜索浮层 */
+  .searchbar {
+    position: fixed; top: 66px; right: 20px; z-index: 50;
+    display: none; align-items: center; gap: 6px;
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: 10px; padding: 6px 8px; box-shadow: var(--shadow);
+  }
+  .searchbar.open { display: flex; }
+  .searchbar input {
+    width: 200px; height: 28px; border: 1px solid var(--border); border-radius: 6px;
+    padding: 0 8px; background: var(--bg-page); color: var(--text-primary); font-size: 13px; outline: none;
+  }
+  .searchbar input:focus { border-color: var(--accent); }
+  .searchbar .count { font-size: 12px; color: var(--text-muted); min-width: 44px; text-align: center; }
+
+  /* 弹窗 */
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 100;
+    display: none; align-items: center; justify-content: center;
+  }
+  .modal-mask.open { display: flex; }
+  .modal {
+    width: min(680px, 92vw); background: var(--bg-elevated); border-radius: 14px;
+    border: 1px solid var(--border); box-shadow: var(--shadow); overflow: hidden;
+    display: flex; flex-direction: column; max-height: 80vh;
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--divider); font-weight: 600; }
+  .modal textarea {
+    flex: 1; min-height: 260px; resize: none; border: 0; outline: none; padding: 14px 16px;
+    background: var(--bg-page); color: var(--text-primary);
+    font-family: "SFMono-Regular", Consolas, monospace; font-size: 13px; line-height: 1.6;
+  }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--divider); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.08); background: var(--accent); }
+
+  /* 滚动条 */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 6px; border: 2px solid var(--bg-page); }
+  ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+
+  /* 移动端 */
+  .menu-btn { display: none; }
+  @media (max-width: 760px) {
+    .sidebar { position: fixed; left: 0; top: 56px; bottom: 0; z-index: 60; box-shadow: var(--shadow); }
+    .sidebar.collapsed { width: 0; }
+    .menu-btn { display: inline-flex; }
+    .topbar { padding: 0 10px; gap: 6px; }
+    .brand span.full { display: none; }
+    .font-size-label, .seg { display: none; }
+    .reader { padding: 24px 18px 100px; }
+    .searchbar { right: 10px; left: 10px; }
+    .searchbar input { flex: 1; width: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 顶栏 -->
+<header class="topbar">
+  <button class="btn icon menu-btn" id="menuBtn" title="菜单">☰</button>
+  <div class="brand"><span class="brand-badge">MD</span><span class="full">阅读器</span></div>
+
+  <button class="btn" id="openFileBtn">📄 打开文件</button>
+  <button class="btn" id="pasteBtn">📋 粘贴</button>
+
+  <div class="topbar-spacer"></div>
+
+  <div class="btn-group">
+    <button class="btn icon" id="fontDec" title="减小字号">A-</button>
+    <span class="font-size-label" id="fontLabel">16</span>
+    <button class="btn icon" id="fontInc" title="增大字号">A+</button>
+  </div>
+  <div class="seg" id="widthSeg">
+    <button data-w="680">窄</button>
+    <button data-w="820" class="active">中</button>
+    <button data-w="1000">宽</button>
+  </div>
+  <button class="btn icon" id="searchBtn" title="搜索">🔍</button>
+  <button class="btn icon" id="themeBtn" title="切换主题">🌙</button>
+</header>
+
+<!-- 隐藏文件输入 -->
+<input type="file" id="fileInput" accept=".md,.markdown,.txt" multiple style="display:none">
+
+<!-- 布局 -->
+<div class="layout">
+  <!-- 侧边栏 -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-inner">
+      <div class="sidebar-section">
+        <div class="sidebar-title">文件 <span id="fileCount" style="font-weight:400;text-transform:none;letter-spacing:0;">0</span></div>
+        <div class="file-list" id="fileList">
+          <div class="empty-tip" id="fileEmpty">暂无文件</div>
+        </div>
+      </div>
+      <div class="toc-section">
+        <div class="sidebar-title">目录</div>
+        <nav class="toc-list" id="tocList">
+          <div class="empty-tip">暂无目录</div>
+        </nav>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 主阅读区 -->
+  <main class="main" id="main">
+    <div class="reader" id="reader">
+      <div class="empty-state" id="emptyState">
+        <div class="dropzone" id="dropzone">
+          <div class="big-icon">📄</div>
+          <div class="dz-title">点击或拖拽 .md 文件</div>
+          <div class="dz-sub">支持多文件 · 也可粘贴内容</div>
+        </div>
+        <div class="hint">选择文件开始阅读</div>
+      </div>
+      <article class="reader-body" id="readerBody" style="display:none"></article>
+	  
+	  <!-- ================= 通用页脚组件（赞赏+版权+计数） 开始 ================= -->
+<div class="ag-footer" id="agFooter">
+  <!-- 赞赏区 -->
+  <section class="ag-footer-reward">
+    <h3 class="ag-footer-title">赞赏支持</h3>
+    <p class="ag-footer-text">您的打赏是我最大的动力！</p>
+    <div class="ag-footer-codes">
+      <div class="ag-footer-item">
+        <div class="ag-footer-code-wrapper">
+          <div class="ag-footer-loading" id="agWechatLoading">加载中...</div>
+          <img id="agWechatCode" class="ag-footer-code" alt="微信赞赏码">
+        </div>
+        <p class="ag-footer-label">微信赞赏</p>
+      </div>
+      <div class="ag-footer-item">
+        <div class="ag-footer-code-wrapper">
+          <div class="ag-footer-loading" id="agAlipayLoading">加载中...</div>
+          <img id="agAlipayCode" class="ag-footer-code" alt="支付宝收款码">
+        </div>
+        <p class="ag-footer-label">支付宝</p>
+      </div>
+    </div>
+    <p class="ag-footer-tip" id="agRewardTip" style="display:none;">打赏码暂时无法显示，感谢理解 🙏</p>
+  </section>
+
+  <!-- 版权区（占位符，逐页替换即可） -->
+  <footer class="ag-footer-copyright">
+    <p>Copyright © <span id="agFooterYear">2026</span> 阿广 · <a href="https://aguangkj.github.io" target="_blank" rel="noopener">更多软件请移步我的博客</a></p>
+  </footer>
+
+  <!-- 计数区 -->
+  <div class="ag-footer-counter">
+    <span id="busuanzi_container_site_pv">总访问量 <span id="busuanzi_value_site_pv">—</span> 次</span>
+    <span class="ag-footer-sep">|</span>
+    <span id="busuanzi_container_site_uv">访客数 <span id="busuanzi_value_site_uv">—</span> 人</span>
+    <span class="ag-footer-sep">|</span>
+    <span id="busuanzi_container_page_pv">本文阅读 <span id="busuanzi_value_page_pv">—</span> 次</span>
+  </div>
+</div>
+
+<style>
+/* ===== 通用页脚组件样式（全部 .ag-footer 作用域，含明暗主题兜底） ===== */
+.ag-footer {
+  /* 优先复用宿主变量，宿主没有时用自带 fallback */
+  --ag-text: var(--text-primary, #2b2620);
+  --ag-text-muted: var(--text-muted, #9a9082);
+  --ag-text-secondary: var(--text-secondary, #6b6255);
+  --ag-border: var(--border, #e0d6c4);
+  --ag-bg-panel: var(--bg-panel, #f3ece0);
+  --ag-accent: var(--accent, #b8914a);
+  --ag-link: var(--link-color, var(--accent, #3f6fa3));
+
+  display: block;
+  max-width: var(--reader-width, 820px);
+  margin: 48px auto 0;
+  padding: 28px 32px 36px;
+  border-top: 1px solid var(--ag-border);
+  color: var(--ag-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.7;
+  text-align: center;
+}
+/* 暗色兜底：宿主没有 data-theme 变量体系时，用媒体查询兜底 */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .ag-footer {
+    --ag-text: #e8e0d0;
+    --ag-text-muted: #8a8070;
+    --ag-text-secondary: #b3a893;
+    --ag-border: #2e2b24;
+    --ag-bg-panel: #1a1814;
+    --ag-accent: #c8a96e;
+    --ag-link: #7fa8d4;
+  }
+}
+.ag-footer * { box-sizing: border-box; }
+
+.ag-footer-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ag-text);
+  border: 0;
+  padding: 0;
+}
+.ag-footer-text {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: var(--ag-text-secondary);
+}
+
+.ag-footer-codes {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.ag-footer-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.ag-footer-code-wrapper {
+  width: 160px;
+  height: 160px;
+  border: 1px solid var(--ag-border);
+  border-radius: 10px;
+  background: var(--ag-bg-panel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+.ag-footer-loading {
+  font-size: 12px;
+  color: var(--ag-text-muted);
+}
+.ag-footer-code {
+  display: none;
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.ag-footer-label {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ag-text-secondary);
+}
+.ag-footer-tip {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--ag-text-muted);
+}
+
+.ag-footer-copyright {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--ag-border);
+  font-size: 12.5px;
+  color: var(--ag-text-secondary);
+}
+.ag-footer-copyright p { margin: 0; }
+.ag-footer-copyright a {
+  color: var(--ag-link);
+  text-decoration: none;
+}
+.ag-footer-copyright a:hover { text-decoration: underline; }
+
+.ag-footer-counter {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--ag-text-muted);
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ag-footer-sep { opacity: .6; }
+
+/* 移动端 */
+@media (max-width: 760px) {
+  .ag-footer { padding: 22px 18px 28px; margin-top: 32px; }
+  .ag-footer-code-wrapper { width: 130px; height: 130px; }
+  .ag-footer-codes { gap: 20px; }
+}
+</style>
+
+<script>
+/* ================= 通用页脚组件逻辑（IIFE，不污染全局） ================= */
+(function () {
+  'use strict';
+
+  /* ---------- 1. 多图床容灾加载 ---------- */
+  var REWARD_SOURCES = {
+    wechat: [
+      'https://gcore.jsdelivr.net/gh/aguangkj/aguangkj.github.io@master/images/zanshangma_360.png',
+      'https://bee-reg-ab.imagency.cn/mr/6414/26/c747ee758caa093c69e42196a3c680c4.png',
+      'https://i.postimg.cc/pTxsS8Br/zsm-360.png'
+    ],
+    alipay: [
+      'https://gcore.jsdelivr.net/gh/aguangkj/aguangkj.github.io@master/images/zfbshkm_360.jpg',
+      'https://bee-reg-ab.imagency.cn/mr/6414/26/b111deeefca3a1cf3046f3b6726743a9.jpg',
+      'https://i.postimg.cc/CKCNb5pc/zfbshkm-360.jpg'
+    ]
+  };
+
+  function loadWithFallback(imgEl, loadingEl, urls, index) {
+    index = index || 0;
+    if (!imgEl || !loadingEl) return;
+    if (index >= urls.length) {
+      loadingEl.textContent = '加载失败';
+      loadingEl.style.display = 'block';
+      imgEl.style.display = 'none';
+      return;
+    }
+    imgEl.onerror = function () {
+      loadWithFallback(imgEl, loadingEl, urls, index + 1);
+    };
+    imgEl.onload = function () {
+      imgEl.style.display = 'block';
+      loadingEl.style.display = 'none';
+    };
+    imgEl.src = urls[index];
+  }
+
+  function initReward() {
+    var wechatImg = document.getElementById('agWechatCode');
+    var alipayImg = document.getElementById('agAlipayCode');
+    var wechatLoading = document.getElementById('agWechatLoading');
+    var alipayLoading = document.getElementById('agAlipayLoading');
+    var tip = document.getElementById('agRewardTip');
+    if (!wechatImg || !alipayImg) return;
+
+    loadWithFallback(wechatImg, wechatLoading, REWARD_SOURCES.wechat, 0);
+    loadWithFallback(alipayImg, alipayLoading, REWARD_SOURCES.alipay, 0);
+
+    // 8 秒后两边都失败才显示兜底提示
+    setTimeout(function () {
+      if (tip && wechatLoading.textContent === '加载失败' && alipayLoading.textContent === '加载失败') {
+        tip.style.display = 'block';
+      }
+    }, 8000);
+  }
+
+  /* ---------- 2. 年份占位 ---------- */
+  function initYear() {
+    var y = document.getElementById('agFooterYear');
+    if (y) y.textContent = String(new Date().getFullYear());
+  }
+
+  /* ---------- 3. 计数脚本单次注入（vercount.one / busuanzi 兼容 id） ---------- */
+  function injectCounterScript() {
+    if (document.getElementById('ag-vercount-script')) return;
+    var s = document.createElement('script');
+    s.id = 'ag-vercount-script';
+    s.async = true;
+    s.src = 'https://vercount.one/js';
+    document.body.appendChild(s);
+  }
+
+  function init() {
+    // 组件可能被放在页面任意位置，确保 DOM 就绪
+    initReward();
+    initYear();
+    injectCounterScript();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+<!-- ================= 通用页脚组件 结束 ================= -->
+	  
+    </div>
+  </main>
+</div>
+
+<!-- 搜索浮层 -->
+<div class="searchbar" id="searchbar">
+  <input type="text" id="searchInput" placeholder="搜索内容…">
+  <span class="count" id="searchCount">0/0</span>
+  <button class="btn icon" id="searchPrev" title="上一个">↑</button>
+  <button class="btn icon" id="searchNext" title="下一个">↓</button>
+  <button class="btn icon" id="searchClose" title="关闭">✕</button>
+</div>
+
+<!-- 粘贴弹窗 -->
+<div class="modal-mask" id="pasteModal">
+  <div class="modal">
+    <div class="modal-head"><span>粘贴 Markdown 内容</span><button class="btn icon" id="pasteClose">✕</button></div>
+    <textarea id="pasteArea" placeholder="# 在这里粘贴 Markdown…"></textarea>
+    <div class="modal-foot">
+      <button class="btn" id="pasteCancel">取消</button>
+      <button class="btn btn-primary" id="pasteRender">渲染 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- CDN 库 -->
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/common.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 状态 ---------- */
+  var files = [];            // { id, name, content }
+  var activeId = null;
+  var tocItems = [];         // { id, level, text }
+  var searchMarks = [];
+  var searchIndex = -1;
+
+  /* ---------- DOM ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  var fileInput = $('fileInput');
+  var fileList = $('fileList');
+  var fileEmpty = $('fileEmpty');
+  var fileCount = $('fileCount');
+  var tocList = $('tocList');
+  var readerBody = $('readerBody');
+  var emptyState = $('emptyState');
+  var main = $('main');
+  var sidebar = $('sidebar');
+  var themeBtn = $('themeBtn');
+  var fontLabel = $('fontLabel');
+  var searchbar = $('searchbar');
+  var searchInput = $('searchInput');
+  var searchCount = $('searchCount');
+
+  /* ---------- 工具 ---------- */
+  function uid() { return 'f' + Date.now() + Math.random().toString(36).slice(2, 7); }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* ---------- 主题 ---------- */
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    themeBtn.textContent = t === 'dark' ? '☀️' : '🌙';
+    $('hljs-light').disabled = (t === 'dark');
+    $('hljs-dark').disabled = (t !== 'dark');
+    try { localStorage.setItem('md-reader-theme', t); } catch (e) {}
+  }
+  themeBtn.addEventListener('click', function () {
+    var cur = document.documentElement.getAttribute('data-theme');
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  });
+  // 初始化按钮图标
+  themeBtn.textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙';
+
+  /* ---------- 字号 / 宽度 ---------- */
+  var fontSize = 16;
+  var readerWidth = 820;
+  try {
+    fontSize = parseInt(localStorage.getItem('md-reader-fontsize'), 10) || 16;
+    readerWidth = parseInt(localStorage.getItem('md-reader-width'), 10) || 820;
+  } catch (e) {}
+
+  function applyFontSize() {
+    fontSize = Math.max(13, Math.min(22, fontSize));
+    document.documentElement.style.setProperty('--reader-font-size', fontSize + 'px');
+    fontLabel.textContent = fontSize;
+    try { localStorage.setItem('md-reader-fontsize', fontSize); } catch (e) {}
+  }
+  function applyWidth() {
+    document.documentElement.style.setProperty('--reader-width', readerWidth + 'px');
+    var btns = document.querySelectorAll('#widthSeg button');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('active', parseInt(btns[i].dataset.w, 10) === readerWidth);
+    }
+    try { localStorage.setItem('md-reader-width', readerWidth); } catch (e) {}
+  }
+  $('fontInc').addEventListener('click', function () { fontSize++; applyFontSize(); });
+  $('fontDec').addEventListener('click', function () { fontSize--; applyFontSize(); });
+  $('widthSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    readerWidth = parseInt(b.dataset.w, 10);
+    applyWidth();
+  });
+  applyFontSize();
+  applyWidth();
+
+  /* ---------- Markdown 渲染 ---------- */
+  function renderMarkdown(text) {
+    var html = marked.parse(text, { gfm: true, breaks: false });
+    html = DOMPurify.sanitize(html, { ADD_ATTR: ['target'] });
+    return html;
+  }
+
+  function highlightCode() {
+    var blocks = readerBody.querySelectorAll('pre code');
+    for (var i = 0; i < blocks.length; i++) {
+      try { hljs.highlightElement(blocks[i]); } catch (e) {}
+    }
+  }
+
+  /* ---------- 目录 ---------- */
+  function buildToc() {
+    tocItems = [];
+    tocList.innerHTML = '';
+    var hs = readerBody.querySelectorAll('h1, h2, h3');
+    if (!hs.length) {
+      tocList.innerHTML = '<div class="empty-tip">暂无目录</div>';
+      return;
+    }
+    for (var i = 0; i < hs.length; i++) {
+      var h = hs[i];
+      var level = parseInt(h.tagName.slice(1), 10);
+      if (!h.id) h.id = 'h-' + i + '-' + (h.textContent || '').trim().slice(0, 10).replace(/\s+/g, '-');
+      tocItems.push({ id: h.id, level: level, text: h.textContent || '' });
+      var a = document.createElement('a');
+      a.href = '#' + h.id;
+      a.className = 'toc-item' + (level === 2 ? ' lv2' : level === 3 ? ' lv3' : '');
+      a.textContent = h.textContent || '';
+      a.dataset.target = h.id;
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        var el = document.getElementById(this.dataset.target);
+        if (el) main.scrollTo({ top: el.offsetTop - 24, behavior: 'smooth' });
+        if (window.innerWidth <= 760) sidebar.classList.add('collapsed');
+      });
+      tocList.appendChild(a);
+    }
+    observeHeadings();
+  }
+
+  var headingObserver = null;
+  function observeHeadings() {
+    if (headingObserver) headingObserver.disconnect();
+    var hs = readerBody.querySelectorAll('h1, h2, h3');
+    if (!hs.length) return;
+    headingObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) {
+          var id = en.target.id;
+          var items = tocList.querySelectorAll('.toc-item');
+          for (var i = 0; i < items.length; i++) {
+            items[i].classList.toggle('active', items[i].dataset.target === id);
+          }
+        }
+      });
+    }, { root: main, rootMargin: '0px 0px -70% 0px', threshold: 0 });
+    for (var i = 0; i < hs.length; i++) headingObserver.observe(hs[i]);
+  }
+
+  /* ---------- 文件管理 ---------- */
+  function renderFileList() {
+    fileList.innerHTML = '';
+    fileCount.textContent = files.length;
+    if (!files.length) {
+      fileList.appendChild(makeEmptyTip());
+      return;
+    }
+    files.forEach(function (f) {
+      var div = document.createElement('div');
+      div.className = 'file-item' + (f.id === activeId ? ' active' : '');
+      div.title = f.name;
+      var name = document.createElement('span');
+      name.textContent = '📄 ' + f.name;
+      name.style.overflow = 'hidden';
+      name.style.textOverflow = 'ellipsis';
+      var del = document.createElement('span');
+      del.className = 'del';
+      del.textContent = '✕';
+      del.title = '移除';
+      del.addEventListener('click', function (e) {
+        e.stopPropagation();
+        removeFile(f.id);
+      });
+      div.appendChild(name);
+      div.appendChild(del);
+      div.addEventListener('click', function () { activateFile(f.id); });
+      fileList.appendChild(div);
+    });
+  }
+  function makeEmptyTip() {
+    var d = document.createElement('div');
+    d.className = 'empty-tip';
+    d.textContent = '暂无文件';
+    return d;
+  }
+
+  function addFile(name, content) {
+    var f = { id: uid(), name: name || '未命名.md', content: content };
+    files.push(f);
+    activeId = f.id;
+    renderFileList();
+    renderActive();
+    return f;
+  }
+  function removeFile(id) {
+    var idx = -1;
+    for (var i = 0; i < files.length; i++) if (files[i].id === id) { idx = i; break; }
+    if (idx < 0) return;
+    files.splice(idx, 1);
+    if (activeId === id) {
+      activeId = files.length ? files[Math.max(0, idx - 1)].id : null;
+    }
+    renderFileList();
+    renderActive();
+  }
+  function activateFile(id) {
+    activeId = id;
+    renderFileList();
+    renderActive();
+    clearSearch();
+    if (window.innerWidth <= 760) sidebar.classList.add('collapsed');
+  }
+
+  function getActive() {
+    for (var i = 0; i < files.length; i++) if (files[i].id === activeId) return files[i];
+    return null;
+  }
+
+  function renderActive() {
+    var f = getActive();
+    if (!f) {
+      emptyState.style.display = '';
+      readerBody.style.display = 'none';
+      readerBody.innerHTML = '';
+      tocList.innerHTML = '<div class="empty-tip">暂无目录</div>';
+      return;
+    }
+    emptyState.style.display = 'none';
+    readerBody.style.display = '';
+    readerBody.innerHTML = renderMarkdown(f.content);
+    highlightCode();
+    buildToc();
+    main.scrollTop = 0;
+  }
+
+  /* ---------- 文件导入 ---------- */
+  function readFiles(fileListObj) {
+    var arr = Array.prototype.slice.call(fileListObj);
+    if (!arr.length) return;
+    arr.forEach(function (file) {
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        addFile(file.name, String(e.target.result || ''));
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+  }
+
+  $('openFileBtn').addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', function () {
+    readFiles(fileInput.files);
+    fileInput.value = '';
+  });
+
+  var dropzone = $('dropzone');
+  dropzone.addEventListener('click', function () { fileInput.click(); });
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      e.preventDefault();
+      if (ev === 'drop' && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        readFiles(e.dataTransfer.files);
+      }
+      dropzone.classList.remove('dragover');
+    });
+  });
+
+  /* ---------- 粘贴 ---------- */
+  var pasteModal = $('pasteModal');
+  var pasteArea = $('pasteArea');
+  function openPaste() {
+    pasteArea.value = '';
+    pasteModal.classList.add('open');
+    setTimeout(function () { pasteArea.focus(); }, 50);
+  }
+  function closePaste() { pasteModal.classList.remove('open'); }
+  $('pasteBtn').addEventListener('click', openPaste);
+  $('pasteClose').addEventListener('click', closePaste);
+  $('pasteCancel').addEventListener('click', closePaste);
+  pasteModal.addEventListener('click', function (e) { if (e.target === pasteModal) closePaste(); });
+  $('pasteRender').addEventListener('click', function () {
+    var txt = pasteArea.value;
+    if (!txt.trim()) return;
+    var name = '粘贴内容-' + (files.length + 1) + '.md';
+    addFile(name, txt);
+    closePaste();
+  });
+
+  /* ---------- 搜索 ---------- */
+  function clearSearch() {
+    searchMarks = [];
+    searchIndex = -1;
+    searchCount.textContent = '0/0';
+    searchbar.classList.remove('open');
+    // 移除 mark 恢复原文
+    var marks = readerBody.querySelectorAll('mark');
+    for (var i = 0; i < marks.length; i++) {
+      var m = marks[i];
+      var parent = m.parentNode;
+      while (m.firstChild) parent.insertBefore(m.firstChild, m);
+      parent.removeChild(m);
+    }
+    readerBody.normalize();
+  }
+
+  function doSearch(keyword) {
+    // 先清理旧高亮
+    var old = readerBody.querySelectorAll('mark');
+    for (var i = 0; i < old.length; i++) {
+      var m = old[i];
+      var p = m.parentNode;
+      while (m.firstChild) p.insertBefore(m.firstChild, m);
+      p.removeChild(m);
+    }
+    readerBody.normalize();
+    searchMarks = [];
+    searchIndex = -1;
+    if (!keyword) { searchCount.textContent = '0/0'; return; }
+
+    var walker = document.createTreeWalker(readerBody, NodeFilter.SHOW_TEXT, null, false);
+    var textNodes = [];
+    var n;
+    while ((n = walker.nextNode())) {
+      if (n.nodeValue && n.nodeValue.toLowerCase().indexOf(keyword.toLowerCase()) !== -1) {
+        textNodes.push(n);
+      }
+    }
+    var lower = keyword.toLowerCase();
+    textNodes.forEach(function (node) {
+      var text = node.nodeValue;
+      var lowerText = text.toLowerCase();
+      var idx = 0;
+      var frag = document.createDocumentFragment();
+      var pos = 0;
+      while ((idx = lowerText.indexOf(lower, pos)) !== -1) {
+        if (idx > pos) frag.appendChild(document.createTextNode(text.slice(pos, idx)));
+        var mark = document.createElement('mark');
+        mark.textContent = text.slice(idx, idx + keyword.length);
+        frag.appendChild(mark);
+        searchMarks.push(mark);
+        pos = idx + keyword.length;
+      }
+      if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+      node.parentNode.replaceChild(frag, node);
+    });
+    searchCount.textContent = '0/' + searchMarks.length;
+    if (searchMarks.length) jumpTo(0);
+  }
+
+  function jumpTo(idx) {
+    if (!searchMarks.length) return;
+    searchIndex = (idx + searchMarks.length) % searchMarks.length;
+    for (var i = 0; i < searchMarks.length; i++) searchMarks[i].classList.remove('hit-active');
+    var m = searchMarks[searchIndex];
+    m.classList.add('hit-active');
+    var rect = m.getBoundingClientRect();
+    var mainRect = main.getBoundingClientRect();
+    main.scrollTo({ top: main.scrollTop + (rect.top - mainRect.top) - mainRect.height / 2 + rect.height / 2, behavior: 'smooth' });
+    searchCount.textContent = (searchIndex + 1) + '/' + searchMarks.length;
+  }
+
+  $('searchBtn').addEventListener('click', function () {
+    searchbar.classList.toggle('open');
+    if (searchbar.classList.contains('open')) setTimeout(function () { searchInput.focus(); }, 30);
+    else clearSearch();
+  });
+  $('searchClose').addEventListener('click', clearSearch);
+  $('searchNext').addEventListener('click', function () { if (searchMarks.length) jumpTo(searchIndex + 1); });
+  $('searchPrev').addEventListener('click', function () { if (searchMarks.length) jumpTo(searchIndex - 1); });
+
+  var searchTimer = null;
+  searchInput.addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    var v = searchInput.value.trim();
+    searchTimer = setTimeout(function () { doSearch(v); }, 250);
+  });
+  searchInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (e.shiftKey) { if (searchMarks.length) jumpTo(searchIndex - 1); }
+      else { if (searchMarks.length) jumpTo(searchIndex + 1); }
+    } else if (e.key === 'Escape') {
+      clearSearch();
+    }
+  });
+
+  /* ---------- 移动端菜单 ---------- */
+  $('menuBtn').addEventListener('click', function () {
+    sidebar.classList.toggle('collapsed');
+  });
+  if (window.innerWidth <= 760) sidebar.classList.add('collapsed');
+
+  /* ---------- 快捷键 ---------- */
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      searchbar.classList.add('open');
+      setTimeout(function () { searchInput.focus(); }, 30);
+    }
+  });
+
+  /* ---------- 初始化 ---------- */
+  renderFileList();
+  renderActive();
+})();
+</script>
+</body>
+</html>
